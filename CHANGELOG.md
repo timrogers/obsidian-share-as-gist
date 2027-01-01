@@ -1,3 +1,9 @@
+# v2.0.2 (January 1, 2027)
+
+* Make Share as Gist commands available in Reading view and when note properties are focused
+* Upgrade the production build's TypeScript checker to 7.1.2 and switch TypeScript to bundler module resolution
+* Update dependencies and align development and CI on Node.js 24.15.0
+
 # v2.0.1 (May 13, 2026)
 
 * Tidy settings tab headings ("GitHub accounts" and "Advanced")
