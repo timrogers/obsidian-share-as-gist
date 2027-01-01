@@ -1,8 +1,9 @@
 {
   "compilerOptions": {
-    "ignoreDeprecations": "5.0",
-    "baseUrl": ".",
-    "moduleResolution": "node",
+    "paths": {
+      "*": ["./*"]
+    },
+    "moduleResolution": "bundler",
     "inlineSourceMap": true,
     "inlineSources": true,
     "module": "ESNext",
