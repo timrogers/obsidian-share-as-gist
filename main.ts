@@ -7,6 +7,7 @@ import {
   Notice,
   Plugin,
   PluginSettingTab,
+  SettingDefinitionItem,
   Setting,
   SuggestModal,
   TAbstractFile,
@@ -703,6 +704,134 @@ class ShareAsGistSettingTab extends PluginSettingTab {
   constructor(app: App, plugin: ShareAsGistPlugin) {
     super(app, plugin);
     this.plugin = plugin;
+  }
+
+  // Declarative settings for Obsidian 1.13.0 and later, so that these
+  // settings appear in settings search. The imperative display() below is
+  // kept as a fallback for older versions (see minAppVersion in
+  // manifest.json) and is not called on 1.13.0 or later. Keep the two in
+  // sync when adding or changing settings.
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return [
+      {
+        type: 'group',
+        heading: 'GitHub.com',
+        items: [
+          {
+            name: 'Personal access token',
+            desc: 'An access token for GitHub.com with permission to write gists. You can create one from "Settings" in your GitHub account.',
+            aliases: ['GitHub.com'],
+            control: {
+              type: 'text',
+              key: 'dotcomAccessToken',
+              placeholder: 'Your personal access token',
+            },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        heading: 'GitHub Enterprise Server',
+        items: [
+          {
+            name: 'Base URL',
+            desc: 'The base URL for the GitHub REST API on your GitHub Enterprise Server instance. This usually ends with `/api/v3`.',
+            aliases: ['GitHub Enterprise Server', 'GHES'],
+            control: {
+              type: 'text',
+              key: 'ghesBaseUrl',
+              placeholder: 'https://github.example.com/api/v3',
+            },
+          },
+          {
+            name: 'Personal access token',
+            desc: 'An access token for your GitHub Enterprise Server instance with permission to write gists. You can create one from "Settings" in your GitHub account.',
+            aliases: ['GitHub Enterprise Server', 'GHES'],
+            control: {
+              type: 'text',
+              key: 'ghesAccessToken',
+              placeholder: 'Your personal access token',
+            },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        heading: 'Advanced',
+        items: [
+          {
+            name: 'Enable updating gists after creation',
+            desc:
+              'Whether gists should be updateable through this plugin after creation. ' +
+              'If this is turned on, when you create a gist, you will be able to choose ' +
+              'to update an existing gist (if one exists) or create a brand new one. ' +
+              'To make this possible, front matter will be added to your notes to track ' +
+              'gists that you have created. If this is turned off, a brand new gist will ' +
+              'always be created.',
+            control: {
+              type: 'toggle',
+              key: 'enableUpdatingGistsAfterCreation',
+            },
+          },
+          {
+            name: 'Include front matter in gists',
+            desc: 'Whether the front matter should be included or stripped away when a note is shared as a gist',
+            control: { type: 'toggle', key: 'includeFrontMatter' },
+          },
+          {
+            name: 'Enable auto-saving Gists after edit',
+            desc: 'Whether to update linked gists when the document is updated',
+            control: { type: 'toggle', key: 'enableAutoSaving' },
+          },
+          {
+            name: 'Enable auto-save notice',
+            desc: 'Whether to show a notice when a linked gist is auto-saved',
+            control: { type: 'toggle', key: 'showAutoSaveNotice' },
+          },
+          {
+            name: 'Include table of contents',
+            desc: 'Whether to automatically generate and include a table of contents in the shared gist. The table of contents will be inserted directly after the `Contents` or `Table of Contents` heading, if one exists.',
+            control: { type: 'toggle', key: 'includeTableOfContents' },
+          },
+        ],
+      },
+    ];
+  }
+
+  // The access tokens and base URL are stored in local storage rather than
+  // in the plugin settings, so they are read and written here instead of
+  // through the default plugin.settings binding. The toggles use the
+  // default binding, which reads and writes plugin.settings and saves it.
+  getControlValue(key: string): unknown {
+    switch (key) {
+      case 'dotcomAccessToken':
+        return getDotcomAccessToken(this.app) ?? '';
+      case 'ghesBaseUrl':
+        return getGhesBaseUrl(this.app) ?? '';
+      case 'ghesAccessToken':
+        return getGhesAccessToken(this.app) ?? '';
+      default:
+        return super.getControlValue(key);
+    }
+  }
+
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    switch (key) {
+      case 'dotcomAccessToken':
+        setDotcomAccessToken(this.app, value as string);
+        await this.plugin.saveSettings();
+        return;
+      case 'ghesBaseUrl':
+        setGhesBaseUrl(this.app, value as string);
+        await this.plugin.saveSettings();
+        return;
+      case 'ghesAccessToken':
+        setGhesAccessToken(this.app, value as string);
+        await this.plugin.saveSettings();
+        return;
+      default:
+        return super.setControlValue(key, value);
+    }
   }
 
   display(): void {
