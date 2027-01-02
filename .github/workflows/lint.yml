@@ -6,6 +6,9 @@ name: Lint
 on:
   push
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
