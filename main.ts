@@ -30,7 +30,6 @@ import {
   getGhesBaseUrl,
   isDotcomEnabled,
   isGhesEnabled,
-  LOCAL_STORAGE_KEYS,
   setDotcomAccessToken,
   setGhesAccessToken,
   setGhesBaseUrl,
@@ -394,25 +393,10 @@ const hasAtLeastOneSharedGist = (editor: Editor): boolean => {
   return existingSharedGists.length > 0;
 };
 
-const migrateLegacyLocalStorage = (app: App): void => {
-  for (const key of LOCAL_STORAGE_KEYS) {
-    const legacyValue = localStorage.getItem(key);
-    if (legacyValue !== null) {
-      const existingValue = app.loadLocalStorage(key) as unknown;
-      if (typeof existingValue !== 'string') {
-        app.saveLocalStorage(key, legacyValue);
-      }
-      localStorage.removeItem(key);
-    }
-  }
-};
-
 export default class ShareAsGistPlugin extends Plugin {
   settings: ShareAsGistSettings = DEFAULT_SETTINGS;
 
   async onload() {
-    migrateLegacyLocalStorage(this.app);
-
     await this.loadSettings();
 
     this.registerCommands();
