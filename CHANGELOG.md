@@ -1,3 +1,7 @@
+# v2.0.3 (January 2, 2027)
+
+* Fix missing transitive dependencies in the package lockfile
+
 # v2.0.2 (January 1, 2027)
 
 * Make Share as Gist commands available in Reading view and when note properties are focused
