@@ -1,7 +1,7 @@
 {
 	"id": "obsidian-share-as-gist",
 	"name": "Share as Gist",
-	"version": "2.1.0",
+	"version": "3.0.0",
 	"minAppVersion": "1.13.2",
 	"description": "Shares a note as a GitHub.com gist.",
 	"author": "Tim Rogers",

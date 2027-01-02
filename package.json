@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-share-as-gist",
-	"version": "2.1.0",
+	"version": "3.0.0",
 	"description": "Shares an Obsidian note as a gist on GitHub.com or GitHub Enterprise Server",
 	"main": "main.js",
 	"scripts": {

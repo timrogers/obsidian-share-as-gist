@@ -1,3 +1,9 @@
+# v3.0.0 (January 2, 2027)
+
+* **BREAKING CHANGE**: Bump required Obsidian version from v1.8.7 to v1.13.2
+* **BREAKING CHANGE**: Remove migration of access tokens from versions before v2.0.0. If you are upgrading directly from a version before v2.0.0, you will need to re-enter your access token(s).
+* Store GitHub access tokens in Obsidian's secret storage, automatically migrating existing tokens on each device
+
 # v2.1.0 (January 2, 2027)
 
 * Make Share as Gist options searchable in Obsidian 1.13 and later, while keeping the existing settings tab on older supported versions
