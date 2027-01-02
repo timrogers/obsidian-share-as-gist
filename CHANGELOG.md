@@ -1,3 +1,8 @@
+# v2.1.0 (January 2, 2027)
+
+* Make Share as Gist options searchable in Obsidian 1.13 and later, while keeping the existing settings tab on older supported versions
+* Use Obsidian's native YAML front matter APIs to preserve note content and remove the `gray-matter` dependency
+
 # v2.0.3 (January 2, 2027)
 
 * Fix missing transitive dependencies in the package lockfile
