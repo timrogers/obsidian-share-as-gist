@@ -53,9 +53,11 @@ This plugin for Obsidian (https://obsidian.md) allows you to share your notes as
 
 ## Securing your GitHub personal access token(s)
 
-Your GitHub access token(s) will be stored in Obsidian's `localStorage`.
+Your GitHub access token(s) will be stored in Obsidian's secret storage. In the plugin settings, you pick an existing secret or create a new one, and only the name of that secret is saved in the plugin's settings.
 
-This means that it will not be stored in a file and will not be backed up or synced with the rest of your Vault. But it is theoretically possible for other Obsidian plugins to access it.
+This means that your token will not be stored in a file and will not be backed up or synced with the rest of your Vault, so you will need to add it on each device. Secret storage is shared between plugins, so you can reuse the same secret in other plugins, but it is also theoretically possible for other Obsidian plugins to access it.
+
+If you used an earlier version of this plugin, your existing token(s) will automatically be moved into secret storage the first time the plugin loads on each device.
 
 For your security, you should make sure that you give your personal access token the lowest possible permissions. This will mean that your token will not have access to your code or other sensitive data.
 
