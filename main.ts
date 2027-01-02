@@ -13,7 +13,6 @@ import {
   TFile,
   debounce,
 } from 'obsidian';
-import matter from 'gray-matter';
 import { remark } from 'remark';
 import remarkToc from 'remark-toc';
 import {
@@ -42,6 +41,7 @@ import {
   removeSharedGistForFile,
   upsertSharedGistForFile,
 } from './src/shared-gists';
+import { stripFrontMatter } from './src/frontmatter';
 
 interface ShareAsGistSettings {
   enableUpdatingGistsAfterCreation: boolean;
@@ -99,8 +99,6 @@ const addTableOfContents = async (content: string): Promise<string> => {
   const resultAsVFile = await remark().use(remarkToc).process(content);
   return String(resultAsVFile);
 };
-
-const stripFrontMatter = (content: string): string => matter(content).content;
 
 /*
 Take an action with an existing gist, shared from the current note.

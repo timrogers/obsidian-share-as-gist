@@ -1,4 +1,4 @@
-import matter from 'gray-matter';
+import { parseFrontMatter, stringifyFrontMatter } from './frontmatter';
 import { DOTCOM_BASE_URL, Target } from './gists';
 
 export interface SharedGist {
@@ -23,7 +23,7 @@ export const getSharedGistsForFile = (
   fileContents: string,
   target?: Target,
 ): SharedGist[] => {
-  const { data } = matter(fileContents);
+  const { data } = parseFrontMatter(fileContents);
 
   const gists = data.gists || [];
 
@@ -40,7 +40,7 @@ export const upsertSharedGistForFile = (
   sharedGist: SharedGist,
   fileContents: string,
 ): string => {
-  const { data, content } = matter(fileContents);
+  const { data, content } = parseFrontMatter(fileContents);
   const existingSharedGists = (data.gists || []) as SharedGist[];
 
   const matchingGist = existingSharedGists.find(
@@ -54,11 +54,11 @@ export const upsertSharedGistForFile = (
 
     const gists = [...otherGists, sharedGist];
     const updatedData = { ...data, gists };
-    return matter.stringify(content, updatedData);
+    return stringifyFrontMatter(content, updatedData);
   } else {
     const gists = [...existingSharedGists, sharedGist];
     const updatedData = { ...data, gists };
-    return matter.stringify(content, updatedData);
+    return stringifyFrontMatter(content, updatedData);
   }
 };
 
@@ -66,7 +66,7 @@ export const removeSharedGistForFile = (
   sharedGist: SharedGist,
   fileContents: string,
 ): string => {
-  const { data, content } = matter(fileContents);
+  const { data, content } = parseFrontMatter(fileContents);
   const existingSharedGists = (data.gists || []) as SharedGist[];
 
   const sharedGistsWithGistRemoved = existingSharedGists.filter(
@@ -76,5 +76,5 @@ export const removeSharedGistForFile = (
   const updatedData = { ...data, gists: sharedGistsWithGistRemoved };
   if (sharedGistsWithGistRemoved.length === 0)
     delete (updatedData as Record<string, unknown>).gists;
-  return matter.stringify(content, updatedData);
+  return stringifyFrontMatter(content, updatedData);
 };
