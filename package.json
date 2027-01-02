@@ -33,7 +33,6 @@
 	},
 	"dependencies": {
 		"@octokit/rest": "^22.0.1",
-		"gray-matter": "^4.0.3",
 		"remark": "^15.0.1",
 		"remark-toc": "^9.0.0"
 	}
