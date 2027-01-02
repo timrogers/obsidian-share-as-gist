@@ -1,7 +1,10 @@
 import { Octokit } from '@octokit/rest';
-import { App } from 'obsidian';
 import { getBaseUrlForSharedGist, SharedGist } from './shared-gists';
-import { getAccessTokenForBaseUrl, getTargetBaseUrl } from './storage';
+import {
+  getAccessTokenForBaseUrl,
+  getTargetBaseUrl,
+  StorageContext,
+} from './storage';
 
 export enum Target {
   Dotcom = 'dotcom',
@@ -36,7 +39,7 @@ export type CreateGistResult =
   SuccessfulCreateGistResult | FailedCreateGistResult;
 
 interface CreateGistOptions {
-  app: App;
+  plugin: StorageContext;
   filename: string;
   description: string | null;
   content: string;
@@ -45,13 +48,13 @@ interface CreateGistOptions {
 }
 
 interface UpdateGistOptions {
-  app: App;
+  plugin: StorageContext;
   sharedGist: SharedGist;
   content: string;
 }
 
 interface DeleteGistOptions {
-  app: App;
+  plugin: StorageContext;
   sharedGist: SharedGist;
 }
 
@@ -63,10 +66,10 @@ interface DeleteGistResult {
 export const updateGist = async (
   opts: UpdateGistOptions,
 ): Promise<CreateGistResult> => {
-  const { app, sharedGist, content } = opts;
+  const { plugin, sharedGist, content } = opts;
 
   const baseUrl = getBaseUrlForSharedGist(sharedGist);
-  const accessToken = getAccessTokenForBaseUrl(app, baseUrl);
+  const accessToken = getAccessTokenForBaseUrl(plugin, baseUrl);
 
   if (!accessToken) {
     return {
@@ -109,10 +112,10 @@ export const updateGist = async (
 export const deleteGist = async (
   opts: DeleteGistOptions,
 ): Promise<DeleteGistResult> => {
-  const { app, sharedGist } = opts;
+  const { plugin, sharedGist } = opts;
 
   const baseUrl = getBaseUrlForSharedGist(sharedGist);
-  const accessToken = getAccessTokenForBaseUrl(app, baseUrl);
+  const accessToken = getAccessTokenForBaseUrl(plugin, baseUrl);
 
   if (!accessToken) {
     return {
@@ -152,10 +155,10 @@ export const createGist = async (
   opts: CreateGistOptions,
 ): Promise<CreateGistResult> => {
   try {
-    const { app, content, description, filename, isPublic, target } = opts;
+    const { plugin, content, description, filename, isPublic, target } = opts;
 
-    const baseUrl = getTargetBaseUrl(app, target);
-    const accessToken = getAccessTokenForBaseUrl(app, baseUrl);
+    const baseUrl = getTargetBaseUrl(plugin.app, target);
+    const accessToken = getAccessTokenForBaseUrl(plugin, baseUrl);
 
     const octokit = new Octokit({
       auth: accessToken,

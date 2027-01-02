@@ -25,13 +25,11 @@ import {
   deleteGist,
 } from 'src/gists';
 import {
-  getDotcomAccessToken,
-  getGhesAccessToken,
+  AccessTokenSecretSettings,
   getGhesBaseUrl,
   isDotcomEnabled,
   isGhesEnabled,
-  setDotcomAccessToken,
-  setGhesAccessToken,
+  migrateAccessTokensToSecretStorage,
   setGhesBaseUrl,
 } from './src/storage';
 import {
@@ -43,7 +41,7 @@ import {
 } from './src/shared-gists';
 import { stripFrontMatter } from './src/frontmatter';
 
-interface ShareAsGistSettings {
+interface ShareAsGistSettings extends AccessTokenSecretSettings {
   enableUpdatingGistsAfterCreation: boolean;
   enableAutoSaving: boolean;
   showAutoSaveNotice: boolean;
@@ -52,6 +50,8 @@ interface ShareAsGistSettings {
 }
 
 const DEFAULT_SETTINGS: ShareAsGistSettings = {
+  dotcomAccessTokenSecret: '',
+  ghesAccessTokenSecret: '',
   includeFrontMatter: false,
   enableUpdatingGistsAfterCreation: true,
   enableAutoSaving: false,
@@ -199,7 +199,7 @@ const deleteGistEditorCallback =
       app,
       plugin,
       async (sharedGist) => {
-        const result = await deleteGist({ app, sharedGist });
+        const result = await deleteGist({ plugin, sharedGist });
 
         if (result.status === DeleteGistResultStatus.Succeeded) {
           const updatedContent = removeSharedGistForFile(
@@ -265,7 +265,7 @@ const shareGistEditorCallback =
         async (sharedGist) => {
           if (sharedGist) {
             const result = await updateGist({
-              app,
+              plugin,
               sharedGist,
               content,
             });
@@ -286,7 +286,7 @@ const shareGistEditorCallback =
           } else {
             new SetGistDescriptionModal(app, filename, async (description) => {
               const result = await createGist({
-                app,
+                plugin,
                 target,
                 content,
                 description,
@@ -314,7 +314,7 @@ const shareGistEditorCallback =
     } else {
       new SetGistDescriptionModal(app, filename, async (description) => {
         const result = await createGist({
-          app,
+          plugin,
           target,
           content,
           description,
@@ -347,7 +347,7 @@ const shareGistEditorCallback =
 const documentChangedAutoSaveCallback = async (
   opts: DocumentChangedAutoSaveCallbackParams,
 ) => {
-  const { app, plugin, file, content: rawContent } = opts;
+  const { plugin, file, content: rawContent } = opts;
 
   const { includeFrontMatter, showAutoSaveNotice, includeTableOfContents } =
     await getLatestSettings(plugin);
@@ -365,7 +365,7 @@ const documentChangedAutoSaveCallback = async (
   if (existingSharedGists.length) {
     for (const sharedGist of existingSharedGists) {
       const result = await updateGist({
-        app,
+        plugin,
         sharedGist,
         content,
       });
@@ -398,6 +398,10 @@ export default class ShareAsGistPlugin extends Plugin {
 
   async onload() {
     await this.loadSettings();
+
+    if (migrateAccessTokensToSecretStorage(this)) {
+      await this.saveSettings();
+    }
 
     this.registerCommands();
 
@@ -447,7 +451,7 @@ export default class ShareAsGistPlugin extends Plugin {
         isPublic: false,
         target: Target.Dotcom,
       }),
-      performCheck: () => isDotcomEnabled(this.app),
+      performCheck: () => isDotcomEnabled(this),
     });
 
     this.addMarkdownViewCommandWithCheck({
@@ -459,7 +463,7 @@ export default class ShareAsGistPlugin extends Plugin {
         isPublic: true,
         target: Target.Dotcom,
       }),
-      performCheck: () => isDotcomEnabled(this.app),
+      performCheck: () => isDotcomEnabled(this),
     });
 
     this.addMarkdownViewCommandWithCheck({
@@ -471,7 +475,7 @@ export default class ShareAsGistPlugin extends Plugin {
         isPublic: false,
         target: Target.GitHubEnterpriseServer,
       }),
-      performCheck: () => isGhesEnabled(this.app),
+      performCheck: () => isGhesEnabled(this),
     });
 
     this.addMarkdownViewCommandWithCheck({
@@ -483,7 +487,7 @@ export default class ShareAsGistPlugin extends Plugin {
         isPublic: true,
         target: Target.GitHubEnterpriseServer,
       }),
-      performCheck: () => isGhesEnabled(this.app),
+      performCheck: () => isGhesEnabled(this),
     });
 
     this.addMarkdownViewCommandWithCheck({
@@ -688,11 +692,6 @@ class ShareAsGistSettingTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
-  // Declarative settings for Obsidian 1.13.0 and later, so that these
-  // settings appear in settings search. The imperative display() below is
-  // kept as a fallback for older versions (see minAppVersion in
-  // manifest.json) and is not called on 1.13.0 or later. Keep the two in
-  // sync when adding or changing settings.
   getSettingDefinitions(): SettingDefinitionItem[] {
     return [
       {
@@ -701,13 +700,9 @@ class ShareAsGistSettingTab extends PluginSettingTab {
         items: [
           {
             name: 'Personal access token',
-            desc: 'An access token for GitHub.com with permission to write gists. You can create one from "Settings" in your GitHub account.',
+            desc: 'A secret containing an access token for GitHub.com with permission to write gists. You can create a token from "Settings" in your GitHub account.',
             aliases: ['GitHub.com'],
-            control: {
-              type: 'text',
-              key: 'dotcomAccessToken',
-              placeholder: 'Your personal access token',
-            },
+            control: { type: 'secret', key: 'dotcomAccessTokenSecret' },
           },
         ],
       },
@@ -727,13 +722,9 @@ class ShareAsGistSettingTab extends PluginSettingTab {
           },
           {
             name: 'Personal access token',
-            desc: 'An access token for your GitHub Enterprise Server instance with permission to write gists. You can create one from "Settings" in your GitHub account.',
+            desc: 'A secret containing an access token for your GitHub Enterprise Server instance with permission to write gists. You can create a token from "Settings" in your GitHub account.',
             aliases: ['GitHub Enterprise Server', 'GHES'],
-            control: {
-              type: 'text',
-              key: 'ghesAccessToken',
-              placeholder: 'Your personal access token',
-            },
+            control: { type: 'secret', key: 'ghesAccessTokenSecret' },
           },
         ],
       },
@@ -780,174 +771,23 @@ class ShareAsGistSettingTab extends PluginSettingTab {
     ];
   }
 
-  // The access tokens and base URL are stored in local storage rather than
-  // in the plugin settings, so they are read and written here instead of
-  // through the default plugin.settings binding. The toggles use the
-  // default binding, which reads and writes plugin.settings and saves it.
+  // The GitHub Enterprise Server base URL is stored in local storage rather
+  // than in the plugin settings, so it is read and written here instead of
+  // through the default plugin.settings binding. Everything else, including
+  // the names of the access token secrets, uses the default binding, which
+  // reads and writes plugin.settings and saves it.
   getControlValue(key: string): unknown {
-    switch (key) {
-      case 'dotcomAccessToken':
-        return getDotcomAccessToken(this.app) ?? '';
-      case 'ghesBaseUrl':
-        return getGhesBaseUrl(this.app) ?? '';
-      case 'ghesAccessToken':
-        return getGhesAccessToken(this.app) ?? '';
-      default:
-        return super.getControlValue(key);
+    if (key === 'ghesBaseUrl') {
+      return getGhesBaseUrl(this.app) ?? '';
     }
+    return super.getControlValue(key);
   }
 
   async setControlValue(key: string, value: unknown): Promise<void> {
-    switch (key) {
-      case 'dotcomAccessToken':
-        setDotcomAccessToken(this.app, value as string);
-        await this.plugin.saveSettings();
-        return;
-      case 'ghesBaseUrl':
-        setGhesBaseUrl(this.app, value as string);
-        await this.plugin.saveSettings();
-        return;
-      case 'ghesAccessToken':
-        setGhesAccessToken(this.app, value as string);
-        await this.plugin.saveSettings();
-        return;
-      default:
-        return super.setControlValue(key, value);
+    if (key === 'ghesBaseUrl') {
+      setGhesBaseUrl(this.app, value as string);
+      return;
     }
-  }
-
-  display(): void {
-    const { containerEl } = this;
-
-    const app = this.plugin.app;
-    const dotcomAccessToken = getDotcomAccessToken(app);
-    const ghesBaseUrl = getGhesBaseUrl(app);
-    const ghesAccessToken = getGhesAccessToken(app);
-
-    containerEl.empty();
-
-    new Setting(containerEl).setName('GitHub accounts').setHeading();
-
-    new Setting(containerEl).setName('GitHub.com').setHeading();
-
-    new Setting(containerEl)
-      .setName('Personal access token')
-      .setDesc(
-        'An access token for GitHub.com with permission to write gists. You can create one from "Settings" in your GitHub account.',
-      )
-      .addText((text) =>
-        text
-          .setPlaceholder('Your personal access token')
-          .setValue(dotcomAccessToken ?? '')
-          .onChange(async (value) => {
-            setDotcomAccessToken(app, value);
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl).setName('GitHub Enterprise Server').setHeading();
-
-    new Setting(containerEl)
-      .setName('Base URL')
-      .setDesc(
-        'The base URL for the GitHub REST API on your GitHub Enterprise Server instance. This usually ends with `/api/v3`.',
-      )
-      .addText((text) =>
-        text
-          .setPlaceholder('https://github.example.com/api/v3')
-          .setValue(ghesBaseUrl ?? '')
-          .onChange(async (value) => {
-            setGhesBaseUrl(app, value);
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName('Personal access token')
-      .setDesc(
-        'An access token for your GitHub Enterprise Server instance with permission to write gists. You can create one from "Settings" in your GitHub account.',
-      )
-      .addText((text) =>
-        text
-          .setPlaceholder('Your personal access token')
-          .setValue(ghesAccessToken ?? '')
-          .onChange(async (value) => {
-            setGhesAccessToken(app, value);
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl).setName('Advanced').setHeading();
-
-    new Setting(containerEl)
-      .setName('Enable updating gists after creation')
-      .setDesc(
-        'Whether gists should be updateable through this plugin after creation. ' +
-          'If this is turned on, when you create a gist, you will be able to choose ' +
-          'to update an existing gist (if one exists) or create a brand new one. ' +
-          'To make this possible, front matter will be added to your notes to track ' +
-          'gists that you have created. If this is turned off, a brand new gist will ' +
-          'always be created.',
-      )
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.enableUpdatingGistsAfterCreation)
-          .onChange(async (value) => {
-            this.plugin.settings.enableUpdatingGistsAfterCreation = value;
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName('Include front matter in gists')
-      .setDesc(
-        'Whether the front matter should be included or stripped away when a note is shared as a gist',
-      )
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.includeFrontMatter)
-          .onChange(async (value) => {
-            this.plugin.settings.includeFrontMatter = value;
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName('Enable auto-saving Gists after edit')
-      .setDesc('Whether to update linked gists when the document is updated')
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.enableAutoSaving)
-          .onChange(async (value) => {
-            this.plugin.settings.enableAutoSaving = value;
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName('Enable auto-save notice')
-      .setDesc('Whether to show a notice when a linked gist is auto-saved')
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.showAutoSaveNotice)
-          .onChange(async (value) => {
-            this.plugin.settings.showAutoSaveNotice = value;
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName('Include table of contents')
-      .setDesc(
-        'Whether to automatically generate and include a table of contents in the shared gist. The table of contents will be inserted directly after the `Contents` or `Table of Contents` heading, if one exists.',
-      )
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.includeTableOfContents)
-          .onChange(async (value) => {
-            this.plugin.settings.includeTableOfContents = value;
-            await this.plugin.saveSettings();
-          }),
-      );
+    return super.setControlValue(key, value);
   }
 }
